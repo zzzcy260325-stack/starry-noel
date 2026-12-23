@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#081331" />
+    <link rel="icon" href="data:," />
+    <meta name="description" content="点亮树顶的星星，把照片挂上树。愿你的每个心愿，都有星光回应。" />
+    <meta property="og:title" content="星河圣诞 · 送你一棵会回应的圣诞树" />
+    <meta property="og:description" content="张开手，十万颗星为你绽放。" />
+    <title>星河圣诞 · Merry Christmas</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <script id="vert" type="x-shader/x-vertex">
+      precision highp float;
+      attribute vec4 A,B,I;
+      uniform vec4 view,state,mouse,hit,scale;
+      uniform vec2 phase;
+      uniform float clock;
+      varying vec3 hue;
+      varying float halo;
+      const vec3 ice=vec3(.32,.68,1.);
+      const vec3 lilac=vec3(.60,.45,1.);
+      const vec3 pink=vec3(1.,.25,.58);
+      const vec3 pearl=vec3(1.,.77,.92);
+      mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+      vec3 place(vec4 a,float mode,out vec3 c,out float strength){
+       vec3 p=a.xyz;
+       float ang=state.x;
+       strength=1.;
+       if(mode<.5){
+        p.xz=rot(ang)*p.xz;
+        float u=a.w;
+        float v=sin(p.y*14.+p.x*6.)*.12+u;
+        c=mix(ice,lilac,smoothstep(.31,.71,v));c=mix(c,pink,smoothstep(.51,.86,v));c=mix(c,pearl,smoothstep(.78,1.1,v));
+        if(I.x>.813&&I.x<.965){c=mix(vec3(1.,.145,.45),pearl,I.y*I.y);strength=1.6;}
+        else{strength=.245+smoothstep(.19,.91,u)*1.39;}
+        strength*=.45+1.02*smoothstep(-.27,.21,p.z);
+        if(I.x>.965)strength=1.7;
+       }else if(mode<1.5){
+        p.xz=rot(ang+clock*.05+.27*sin(clock*.43)*(1.-a.w))*p.xz;
+        p.yz=rot(-.48)*p.yz;p.xy=rot(-.33)*p.xy;p*=scale.w;
+        c=mix(ice,pink,.5+.5*sin(12.*a.w+I.w*2.));c=mix(pearl,c,smoothstep(0.,.31,a.w));strength=1.2;
+       }else if(mode<2.5){
+        p*=.91+.04*pow(max(0.,sin(5.*clock)),5.)+.025*sin(10.*clock);
+        p.xz=rot(ang+.19*sin(clock))*p.xz;
+        c=mix(vec3(1.,.07,.28),vec3(1.,.38,.74),I.y);if(I.z>.91)c=pearl;
+        strength=.42+.63*smoothstep(.89,1.,a.w);
+       }else if(mode<3.5){
+        float id=a.w,life=clock*.39+id*.37;
+        float age=fract(life),q=floor(life)+id*5.34;
+        float f=max(0.,(age-.19)/.81);
+        float radius=(1.-pow(1.-f,4.))*(.39+.34*fract(q*.38));
+        p.xz=rot(q*3.15)*p.xz;p.yz=rot(q*4.6)*p.yz;
+        p*=radius;p.y-=.72*f*f;
+        if(age<.19){float fly=1.-age/.19;p=vec3(.012*I.z,-fly*fly*1.62-I.w*.47*fly,.0);}
+        p+=vec3(1.16*sin(q*4.12)*scale.w,.64*cos(q*5.7)+.21,.57*sin(q*2.));
+        p.xz=rot(ang)*p.xz;
+        c=mix(ice,pink,fract(q*2.32));c=mix(c,pearl,I.y*I.y);
+        strength=(1.-smoothstep(.4,1.,f))*1.65;
+        if(age<.19)strength=step(.96,I.y)*(1.-I.w)*smoothstep(.0,.05,age);
+       }else{
+        p.xz=rot(ang)*p.xz;p*=min(1.22,scale.w*1.4);
+        c=mix(ice,pink,.5-.45*sin(p.y*4.8));strength=.83;
+       }
+       return p;
+      }
+      void main(){
+       vec3 ca,cb;float sa,sb;
+       vec3 a=place(A,phase.x,ca,sa),b=place(B,phase.y,cb,sb);
+       float k=smoothstep(.0,1.,clamp(state.z*1.25-I.y*.25,0.,1.));
+       float arc=sin(3.141593*k);
+       vec3 p=mix(a,b,k)+arc*vec3(sin(I.x*131.),cos(I.y*517.),sin(I.w*311.))*(I.w+.11);
+       p.xz=rot(arc*2.)*p.xz;
+       float appear=smoothstep(.38+I.z*.26,1.87+I.z*.5,state.w);
+       float start=(1.-appear);
+       p.xz=rot(4.*start)*p.xz;
+       p.xz+=vec2(sin(I.w*374.),cos(I.w*374.))*start*I.y*1.7;
+       p.y=mix(-1.03+I.y*.09,p.y,appear);
+       p+=.006*vec3(sin(clock+I.w*57.),sin(clock*1.3+I.x*45.),0.);
+       p.yz=rot(state.y)*p.yz;p*=1.+mouse.w*.025;
+       float d=5./(5.-p.z);
+       vec2 pos=view.zw+p.xy*vec2(1.,-1.)*scale.x*d;
+       vec2 off=pos-mouse.xy;
+       float m=mouse.z*exp(-dot(off,off)/(scale.z*scale.z*.031));
+       pos+=rot(m)*off*m*.96;
+       vec2 delta=pos-hit.xy;
+       float l=length(delta)/scale.z;
+       float wave=exp(-pow(abs(l-hit.z*1.75)*8.,2.))*max(0.,1.-hit.z*.84);
+       pos+=delta/(l+.03)*wave*.13;
+       gl_Position=vec4(pos/view.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+       float flicker=sin(clock*(1.4+I.y*2.4)+I.w*317.);
+       float glint=pow(max(0.,flicker),14.);
+       float point=.82+pow(I.z,3.)*1.54;
+       halo=step(.969,I.y);
+       float power=(.55+.25*flicker+.62*glint)*(.46+.64*I.z);
+       float size=(point+.52*glint)*d;
+       if(phase.y<.5&&I.x<.813)size*=1.23;
+       if(halo>.5){size*=7.;power*=.078;}
+       gl_PointSize=max(1.25,size*scale.y*clamp(scale.x/255.,.71,1.9));
+       hue=mix(ca,cb,k)*mix(sa,sb,k)*power*(1.+.53*mouse.w+wave+m)*smoothstep(.3,.93,state.w);
+      }
+    </script>
+    <script id="frag" type="x-shader/x-fragment">
+      precision mediump float;
+      varying vec3 hue;
+      varying float halo;
+      void main(){
+       vec2 p=gl_PointCoord*2.-1.;
+       float r=dot(p,p);
+       gl_FragColor=vec4(hue*mix(1.-smoothstep(.08,1.,r),exp(-3.9*r),halo),1.);
+      }
+    </script>
+
+    <canvas id="sky"></canvas><canvas id="scene"></canvas
+    ><canvas id="fx" aria-label="可旋转、缩放的粒子圣诞树"></canvas>
+    <div id="photos"></div>
+    <header>
+      <h1>Merry Christmas</h1>
+      <div><i></i>星河圣诞<i></i></div>
+    </header>
+    <div class="tools">
+      <button id="music" aria-label="开启音乐"></button>
+      <button id="photo" aria-label="挂上照片"></button>
+      <button id="hand" aria-label="手势控制"></button>
+      <button id="full" aria-label="进入全屏"></button>
+    </div>
+    <nav aria-label="变换粒子造型"></nav>
+    <button class="side" id="help"></button><button class="side" id="tour"></button>
+    <div id="tracking" class="glass" hidden></div>
+    <div id="toast" class="glass" role="status"></div>
+    <input type="file" id="files" accept="image/*" multiple hidden />
+    <dialog id="info" class="glass">
+      <button class="close" aria-label="关闭"></button>
+      <h2>玩法指南</h2>
+      <p>
+        <b>滑动</b>划过星尘，按住拖动旋转<br /><b>轻点</b>绽放烟花，点树顶星星许愿<br /><b>缩放</b
+        >滚动鼠标滚轮或双指开合<br /><b>切换</b>点下方图标，或按左右方向键
+      </p>
+      <p>
+        <b>隔空手势</b
+        >点右上角手掌开启。摄像头画面只在本机处理。<br />张开手掌化作星河，握拳聚成圣诞树。挥动手掌或左右移动食指可旋转，拇指与食指开合可缩放，双手比心可点亮爱心。有照片时，捏合两指可放大查看。
+      </p>
+      <p>按空格开始或暂停巡游，按 H 隐藏或恢复界面。双击空白处也可以切换界面。</p>
+      <button class="action" id="replay">重播开场</button>
+    </dialog>
+    <dialog id="album" class="glass">
+      <button class="close" aria-label="关闭"></button>
+      <h2>挂上回忆</h2>
+      <p>选取最多 8 张照片，让它们随树旋转。轻点照片即可放大欣赏。</p>
+      <p>照片只在当前页面显示，刷新后就会清空。</p>
+      <button class="action" id="choose">选择照片</button
+      ><button id="remove" hidden>取下所有照片</button>
+    </dialog>
+    <dialog id="viewer" class="glass">
+      <button class="close" aria-label="关闭"></button><img id="large" alt="圣诞回忆" />
+    </dialog>
+    <video muted playsinline hidden></video>
+    <script defer src="./src/main.js"></script>
+    <script defer src="./src/sky.js"></script>
+    <script defer src="./src/particles.js"></script>
+    <script defer src="./src/effects.js"></script>
+    <script defer src="./src/controls.js"></script>
+    <script defer src="./src/hands.js"></script>
+
+    <!-- See THIRD_PARTY.md and licenses/ for third-party notices. -->
+  </body>
+</html>
